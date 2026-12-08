@@ -14,9 +14,10 @@ a default deny policy, a WireGuard VPN, intrusion detection (Suricata) and a SIE
 - Central logging in Wazuh, with a custom rule which maps the malicious attempt to MITRE ATT&CK T1046 (Network Service Discovery)
 
 
-Everything was done using VMware using 5 virtual machines, which consisted of 
+Everything was done using VMware using 5 virtual machines, which consisted of:
 -OPNsense VM
--4 Kali Employee : acts as a staff PC.
+-4 Kali Linux VMs:  
+ *Kali Employee : acts as a staff PC.
  *Kali Admin: operates as the Admin user were we will configure the firewall from.
  *Kali Web Server : runs Apache as the company website.
  *Kali Guest : acts as a visitor, internet only.
