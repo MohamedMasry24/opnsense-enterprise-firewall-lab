@@ -1,0 +1,88 @@
+Every test Stated was already done in the report but for simplicity im putting it here. 
+
+NOTE: I used CLAUDE AI in order to help me out with making these testing diagrams since they're alot. 
+
+## 1. Connectivity tests against the policy (Phase 5)
+
+| # |       Test            From     Expected | Actual | Rule | Figure |
+| 1 | Web server, HTTP  | Employee   | Works   |   HTTP 200 (SUCCESSFUL) | FW-01/02 | 36 |
+| 2 | Web server, HTTPS | Employee   | Works   |   HTTP 200 | FW-01/02 | 36 |
+| 3 | SSH to web server | Employee   | Blocked | Timed out | FW-04 | 36 |
+| 4 | SSH to web server | Admin      | Works   |   Login prompt, then logged in | FW-03 | 37 |
+| 5 | Ping Employee LAN | Guest      | Blocked | 100% packet loss | FW-05 | 39 |
+| 6 | Connect to DMZ    | Guest      | Blocked | Timed out | FW-06 | 39 |
+| 7 | Ping Management   | Guest      | Blocked | 100% packet loss | FW-07 | 39 |
+| 8 | Ping Employee LAN | Web server | Blocked | 100% packet loss | FW-08 | 40 |
+| 9 | Ping Management   | Web server | Blocked | 100% packet loss | FW-09 | 40 |
+| 10 | Firewall web page| Employee   | Blocked | Timed out | FW-11 | 36 |
+| 11 | Firewall web page| Admin      | Works   |   HTTP 200 | FW-10 | 38 |
+| 12 | Approved website | Guest      | Works   |   HTTP 200 | Guest web rule | 39 |
+| 13 | Internal server  | Outside client | Blocked | Timed out | FW-12 | 21, 22 |
+| 14 | DNS name lookup  | Employee | Works | google.com resolved | DNS rule | 36 |
+| 15 | Return traffic of an allowed session | Employee | Works | HTTP 200 | Stateful firewall | 36 |
+
+Conclusion : everything matched the expected outcome
+
+
+## 2. Port scans before and after the rules (Phase 5)
+
+| Scanned from               |    (SSH) | (HTTP)   | (HTTPS)  | Rule behind it                       |
+------------------------------------------------------------------------------------------------------
+| The server itself (before) | open     | open     | open     | None, this is what the server offers |
+| Employee LAN (after)       | filtered | open     | open     | FW-04 blocks SSH, FW-01/02 allow web |
+| Guest network (after)      | filtered | filtered | filtered | FW-06 blocks everything              |
+
+## 3. Security events (Phase 6)
+
+| Event | Source | Target | Result | Rule that acted |
+| --- | --- | --- | --- | --- |
+| 1: five repeated SSH attempts | Employee 192.168.10.10 | Web server port 22 | Blocked | FW-04 |
+| 2: Guest scans three networks | Guest 192.168.30.10 | Employee, DMZ and Management on 22, 80, 443 | All nine ports filtered | FW-05, FW-06, FW-07 |
+| 3: prohibited port (Remote Desktop) | Employee | Web server port 3389 | Blocked | Default deny |
+| 4: firewall management page | Employee | 192.168.10.1 port 443 | Blocked | FW-11 |
+
+## 4. VPN tests (Phase 7)
+
+| Test | Expected | Actual | Figure |
+| --- | --- | --- | --- |
+| Reach the DMZ web server without the tunnel | Blocked | Connection timed out after 5006 ms | 64 |
+| Reach the DMZ web server with the tunnel up | Works | Page text "DMZ Web Server" | 65 |
+| Real traffic crossed the tunnel | Counters increase | 15.34 KiB received, 29.50 KiB sent | 66 |
+| Ping Employee and Management PCs through the tunnel (traffic forced into it) | Blocked | 100% packet loss for both | 67 |
+| Firewall sees and blocks those pings | Block lines on wg0 | Label "Block VPN users from all other internal networks" | 68 |
+| VPN connection logged on the WAN | Pass line | UDP to port 51820 passed by the WireGuard allow rule | 70 |
+| WireGuard log at Warning level | No errors | No results found | 71 |
+
+## 5. Troubleshooting scenarios (Phase 8)
+
+| Problem created | Symptom | Root cause | Fix | Result after fix |
+| --- | --- | --- | --- | --- |
+| Wrong rule order | Employee cannot open the DMZ website, both curl commands time out | A broad block rule above FW-01/02 | Move the block below the allow | Both curl commands return HTTP 200 |
+| Overly broad rule | SSH from an employee PC works | A broad allow rule above FW-04 | Delete the broad allow | SSH ends in "Connection timed out" |
+| NAT problem | DNS works but the internet does not | Source NAT generation disabled | Set back to automatic | Expected to print an HTTP status again (no screenshot was captured) |
+
+Incident scenario: eight SSH attempts from the Guest client to the DMZ server were all blocked by FW-06 in about 15 seconds (Figures 82 and 83).
+
+## 6. Intrusion detection (Phase 10)
+
+| Test | Command (from kali-employee) | Detection type | Expected | Actual |
+| --- | --- | --- | --- | --- |
+| A: SYN port scan | `sudo nmap -sS -Pn -p 1-1000 192.168.20.10` | Behaviour | Alerts on the scan | 201 alerts in about one second, all from one source port to many destination ports, from a temporary custom rule. No Emerging Threats rule alerted on the plain scan |
+| B: Nmap script | `sudo nmap -Pn -p 80 --script http-title 192.168.20.10` | Signature | ET rule fires | SID 2009358 "ET SCAN Nmap Scripting Engine User-Agent Detected" at 10:02:26 UTC |
+| B, control: curl with a short user agent | curl with `-A "Nmap Scripting Engine"` to 192.168.20.10 | Signature | No match | No alert, because the rule needs the full Nmap user agent |
+| B, control: curl with the full user agent | curl with `-A "Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)"` | Signature | ET rule fires | SID 2009358 fired at 09:48:54 UTC |
+
+## 7. SIEM end to end test (Phase 11)
+
+| Step | Where | Evidence |
+| --- | --- | --- |
+| 1. Attack | kali-employee | Nmap user agent sent to 192.168.20.10 |
+| 2. Detection | OPNsense, Suricata | SID 2009358 in the Alerts tab |
+| 3. Transport | Firewall to Wazuh | Syslog packets on UDP 514 seen with tcpdump |
+| 4. Rule | Wazuh | Custom rule 100100, level 8, tactic Discovery, technique T1046 (tested first with `wazuh-logtest`) |
+| 5. View | Wazuh dashboard | Two hits for `rule.id:100100` and the technique shown in the MITRE ATT&CK view |
+
+
+
+
+
