@@ -1,0 +1,17 @@
+## The 12 policies
+
+| ID | Traffic | Action | Why |
+| --- | --- | --- | --- |
+| FW-01/02 | Employee LAN to web server, HTTP and HTTPS (one rule using PORT_WEB) | Allow | Staff use the company web server |
+| FW-03 | Admin PC (192.168.40.10) to web server, SSH 22 | Allow | Only the admin manages the server |
+| FW-04 | Other employees to web server, SSH 22 | Block | Staff do not need a shell on the server |
+| FW-05 | Guest to Employee LAN | Block | Visitors must not reach staff PCs |
+| FW-06 | Guest to DMZ | Block | Visitors must not reach servers |
+| FW-07 | Guest to Management | Block | Protects the admin network |
+| FW-08 | DMZ to Employee LAN | Block | A compromised server cannot spread to staff PCs |
+| FW-09 | DMZ to Management | Block | A compromised server cannot reach the admin network |
+| FW-10 | Admin PC to firewall web page, HTTPS | Allow | Only the admin configures the firewall |
+| FW-11 | Employee LAN to firewall web page, HTTPS | Block | Staff cannot open the admin page |
+| FW-12 | WAN to internal networks | Block | No unsolicited traffic from outside |
+
+FW-04 sits above the web allow rule so the first match is the block.
