@@ -1,0 +1,248 @@
+# Commands Used in the Lab
+
+This section documents the main commands used throughout the lab, what each one does, and why it was needed. The commands were used to check network connectivity, test firewall rules, simulate suspicious activity, scan services, configure the VPN, and troubleshoot issues with Suricata and Wazuh.
+
+**Lab machines and IP addresses:**
+
+- Kali Employee: `192.168.10.10`
+- Kali Web (DMZ server): `192.168.20.10`
+- Kali Guest: `192.168.30.10`
+- Kali Admin: `192.168.40.10`
+- Wazuh: `192.168.40.20`
+- Firewall: `192.168.10.1` (LAN) and `192.168.40.1` (Management)
+
+## 1. Checking a New Client's Network Configuration
+
+When connecting a new client to the lab, I used the following commands to check its network settings and confirm that it could communicate with the rest of the environment.
+
+```bash
+ip route
+cat /etc/resolv.conf
+nslookup google.com
+ping -c 3 192.168.40.1
+```
+
+| Command | What it does |
+| --- | --- |
+| `ip route` | Displays the routing table and shows which gateway the machine uses to reach other networks. |
+| `cat /etc/resolv.conf` | Displays the DNS configuration and identifies the DNS server being used. |
+| `nslookup google.com` | Checks whether DNS resolution is working by looking up Google's IP address. |
+| `ping -c 3 ADDRESS` | Sends three packets to the specified address to check basic connectivity. |
+
+## 2. Testing Firewall Rules
+
+I used these commands to check which connections were allowed and which were blocked by the firewall. This helped verify that the network segmentation and access control rules were working as intended.
+
+```bash
+curl -sI -m 5 http://192.168.20.10 | head -1
+ssh -o ConnectTimeout=5 kali@192.168.20.10
+ping -c 3 -W 2 192.168.10.10
+curl -s https://ifconfig.me; echo
+curl -skS -m 5 https://192.168.10.1 | head -1
+nc -vz -w 3 192.168.20.10 3389
+```
+
+| Command | What it does |
+| --- | --- |
+| `curl -sI -m 5 URL \| head -1` | Sends an HTTP request to check whether the web server responds. It only displays the first response header, such as `HTTP/1.1 200 OK`. The `-m 5` option sets a five-second timeout. |
+| `ssh -o ConnectTimeout=5 kali@IP` | Attempts to establish an SSH connection and stops waiting after five seconds. The username is only an example because the purpose here is to test connectivity, not log in. |
+| `ping -c 3 -W 2 IP` | Sends three ping requests and waits up to two seconds for each response. |
+| `curl -s https://ifconfig.me; echo` | Displays the public IP address seen by an external service. This was used to confirm that outbound traffic was passing through NAT. |
+| `curl -skS -m 5 URL` | Tests HTTPS connectivity. The `-k` option accepts the lab's self-signed certificate, while `-S` ensures errors are still displayed. |
+| `nc -vz -w 3 IP PORT` | Uses Netcat to check whether a specific port is reachable without establishing a full connection. Port 3389 was tested because Remote Desktop was not supposed to be accessible. |
+
+**Understanding the results:**
+
+- **Timeout:** Usually indicates that packets are being silently dropped, which is what we expect from a firewall blocking traffic.
+- **Connection refused:** Indicates that the destination responded but no service was accepting connections on that port.
+- **Successful connection:** Indicates that the traffic reached an accessible service.
+
+## 3. Simulating Suspicious Network Activity
+
+To test how the security monitoring tools responded to repeated connection attempts, I used simple loops to generate multiple SSH requests.
+
+```bash
+for i in 1 2 3 4 5; do ssh -o ConnectTimeout=3 kali@192.168.20.10; done
+
+for i in 1 2 3 4 5 6 7 8; do ssh -o ConnectTimeout=2 kali@192.168.20.10; done
+```
+
+The `for` loop repeats a command for every number in the specified list. In this case, it generated five and eight SSH connection attempts.
+
+The idea was to simulate repeated login attempts that could resemble brute-force activity. The short connection timeout also prevented the commands from hanging when the firewall silently dropped the traffic.
+
+The second test was performed from the Guest machine as part of the incident simulation.
+
+## 4. Network Scanning and Traffic Inspection
+
+Nmap was used to identify accessible ports, detect running services, and generate traffic for testing the intrusion detection system.
+
+```bash
+nmap -Pn -sV -p 22,80,443 192.168.20.10
+
+nmap -Pn -p 22,80,443 192.168.10.10 192.168.20.10 192.168.40.10
+
+sudo nmap -sS -Pn -p 1-1000 192.168.20.10
+
+sudo nmap -Pn -p 80 --script http-title 192.168.20.10
+```
+
+| Flag | What it does |
+| --- | --- |
+| `-Pn` | Skips the initial host discovery process and proceeds directly with the scan. |
+| `-sV` | Attempts to identify the versions of services running on open ports. |
+| `-p 22,80,443` | Limits the scan to the specified ports. |
+| `-p 1-1000` | Scans ports 1 through 1000. |
+| `-sS` | Performs a TCP SYN scan to check port states without completing the full TCP handshake. Requires elevated privileges. |
+| `--script http-title` | Uses an Nmap script to retrieve the title of the web page. This also generated identifiable Nmap traffic that Suricata rule 2009358 detected. |
+
+**Understanding Nmap port states:**
+
+- **Open:** A service is accepting connections on the port.
+- **Closed:** The destination responds, but no service is listening on that port.
+- **Filtered:** Nmap cannot determine the port state because traffic is being blocked or filtered.
+
+## 5. Configuring the WireGuard VPN
+
+The following commands were used on the external client to configure and establish the WireGuard VPN connection.
+
+```bash
+sudo bash -c 'cat > /etc/wireguard/wg0.conf <<EOF ... EOF'
+
+sudo chmod 600 /etc/wireguard/wg0.conf
+
+sudo wg-quick up wg0
+
+sudo wg show
+
+sudo wg set wg0 peer $PUB allowed-ips 10.10.10.0/24,192.168.20.10/32,192.168.10.10/32,192.168.40.10/32
+
+sudo ip route add 192.168.10.10/32 dev wg0
+```
+
+| Command | What it does |
+| --- | --- |
+| `cat > FILE <<EOF ... EOF` | Creates the WireGuard configuration file and writes its contents in one step. The private key is read from a separate file using `$(cat /home/kali/wg-private.key)`, rather than being entered directly. |
+| `chmod 600 FILE` | Restricts access to the configuration file so that only its owner can read and modify it. |
+| `wg-quick up wg0` | Creates and activates the WireGuard interface using the settings in the configuration file. |
+| `wg show` | Displays the VPN interface, peer information, and connection status. |
+| `wg set wg0 peer $PUB allowed-ips ...` | Updates the peer's allowed IP ranges while the VPN is running. This was used to test whether the firewall continued blocking access to restricted Employee and Management machines. `$PUB` contains the firewall's public key. |
+| `ip route add IP/32 dev wg0` | Adds a route that directs traffic for one specific IP address through the VPN interface. |
+
+**Important WireGuard settings:**
+
+- `Endpoint = 192.168.217.130:51820`: Specifies the firewall's WAN address and the port used by WireGuard.
+- `AllowedIPs`: Defines which destination networks or addresses should be routed through the VPN.
+- `PersistentKeepalive = 25`: Sends a small packet every 25 seconds to help maintain the connection, especially when the client is behind NAT.
+
+## 6. Managing Suricata on OPNsense
+
+I used the following commands from the OPNsense console to manage the intrusion detection service.
+
+```bash
+configctl ids restart
+
+configctl ids status
+```
+
+`configctl` is OPNsense's command-line tool for managing system services.
+
+The `ids` component controls the intrusion detection service. I restarted it after changing the monitored interface because the service had stopped working correctly.
+
+I also had to account for the fact that the OPNsense console uses the C shell (`csh`). This meant using `|&` when redirecting both standard output and error output instead of the usual `2>&1 |` syntax.
+
+## 7. Configuring and Testing Wazuh SIEM
+
+### Setting up the Wazuh network interface
+
+The following commands were used to assign a static IP address to the Wazuh machine.
+
+```bash
+printf '[Match]\nName=eth0\n[Network]\nAddress=192.168.40.20/24\nGateway=192.168.40.1\n' | sudo tee /etc/systemd/network/05-static.network
+
+sudo systemctl restart systemd-networkd
+```
+
+`printf` creates the network configuration with the required settings, while `tee` saves it to the configuration file with the necessary permissions.
+
+After that, restarting `systemd-networkd` applies the new network settings.
+
+The Wazuh VM uses `systemd-networkd` for network management, so `nmcli` was not available.
+
+### Configuring Wazuh to receive firewall logs
+
+```bash
+sudo sed -i '0,/<\/ossec_config>/s//  <remote> ... <\/remote>\n<\/ossec_config>/' /var/ossec/etc/ossec.conf
+
+sudo systemctl restart wazuh-manager
+
+ss -ulnp | grep 514
+```
+
+The `sed -i` command modifies the Wazuh configuration file directly. It inserts a new remote logging section before the first closing `ossec_config` tag.
+
+The added configuration enabled a UDP syslog listener on port 514 and restricted incoming log traffic to the firewall's management IP, `192.168.40.1`.
+
+I then restarted the Wazuh manager to apply the changes.
+
+Finally, `ss -ulnp | grep 514` was used to confirm that Wazuh was listening on UDP port 514. The output showed `wazuh-remoted` listening on that port.
+
+### Verifying incoming firewall logs
+
+To confirm that firewall logs were reaching the Wazuh machine, I used:
+
+```bash
+sudo tcpdump -i eth0 -c 4 -n -A udp port 514
+```
+
+This command captures four UDP packets arriving on port 514 through `eth0`.
+
+- `-i eth0`: Specifies the network interface.
+- `-c 4`: Stops capturing after four packets.
+- `-n`: Disables DNS and service name lookups.
+- `-A`: Displays packet contents as readable text.
+- `udp port 514`: Filters traffic to UDP port 514.
+
+The captured packets contained the Suricata alert messages sent from the firewall, confirming that the syslog traffic was reaching Wazuh.
+
+### Testing Wazuh detection rules
+
+Before generating real network activity, I used Wazuh's built-in log testing tool to verify that the detection rule was working.
+
+```bash
+echo '<sample log line>' | sudo /var/ossec/bin/wazuh-logtest
+```
+
+This sends a sample log entry directly to the Wazuh rule tester.
+
+The output identified rule `100100`, assigned it severity level 8, and displayed **"Alert to be generated"**. This confirmed that the rule could generate an alert when it received a matching log entry.
+
+## 8. Troubleshooting and Fixing Issues
+
+Throughout the lab, I encountered a few issues that required checking services, network interfaces, and system configurations.
+
+These were the main commands used to resolve them:
+
+```bash
+sudo /var/ossec/bin/wazuh-control status
+
+sudo ip link set eth0 up
+
+sudo systemctl restart systemd-networkd
+
+sudo systemctl restart wazuh-manager
+
+sudo systemctl set-default multi-user.target
+```
+
+| Command | Why I used it |
+| --- | --- |
+| `wazuh-control status` | Checked the status of Wazuh components. This helped identify that `analysisd` and `remoted` were not running. |
+| `ip link set eth0 up` | Brought the network interface back up after it became inactive. |
+| `systemctl restart systemd-networkd` | Restarted network management to restore the interface's network configuration. |
+| `systemctl restart wazuh-manager` | Restarted the Wazuh manager after its services stopped working. |
+| `systemctl set-default multi-user.target` | Configured Kali to boot into text-based mode instead of launching the graphical desktop. This reduced resource usage when running multiple virtual machines on one computer. |
+
+One issue occurred after suspending and resuming the virtual machine. The network interface was no longer active, causing `tcpdump` to report that the device was not up. Bringing `eth0` back online and restarting `systemd-networkd` resolved the issue.
+
+Another issue involved Wazuh services not running properly. Checking their status helped identify the problem, and restarting the Wazuh manager restored the required services.
