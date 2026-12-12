@@ -15,6 +15,7 @@ First of all we set up the firewall virtual machine then we set up 5 virtual net
 The WAN will use the NAT mode since he firewall reaches the internet through the host, and nothing is bridged to the organization's network.
 
 <img width="959" height="846" alt="canvas" src="https://github.com/user-attachments/assets/97e213da-9ffa-42d4-b007-2b4a795c8a87" />
+
 Figure 1: NAT gives internet access through the host without bridging to a real network.
 
 Then lets add the 5 interfaces 
@@ -93,6 +94,14 @@ separately, and give guests internet access without access to private networks.
 all 12 rules were created on the interface where the traffic enters. FW-01 and FW-02 are one
 rule that uses the alias PORT_WEB (ports 80 and 443).
 
+<img width="674" height="515" alt="image" src="https://github.com/user-attachments/assets/eedf72d5-bb4e-476d-a719-81f9e62a3000" />
+
+
 first of all lets make the aliases 
 
 <img width="429" height="145" alt="image" src="https://github.com/user-attachments/assets/74a3997b-4230-4a56-8881-714357e133c3" />
+
+figure 11: shows the aliases.Custom ones start with NET_, HOST_ and PORT_. The rest are built into OPNsense.
+
+
+
