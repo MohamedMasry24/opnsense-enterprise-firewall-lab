@@ -103,5 +103,29 @@ first of all lets make the aliases
 
 figure 11: shows the aliases.Custom ones start with NET_, HOST_ and PORT_. The rest are built into OPNsense.
 
+Now lets make the firewall rules 
 
+<img width="1256" height="333" alt="image" src="https://github.com/user-attachments/assets/ecd35354-074f-4819-b108-b837e59af189" />
+
+figure 12:  Employee LAN rules.
+
+<img width="1256" height="248" alt="image" src="https://github.com/user-attachments/assets/e7d25d6c-b56d-4482-acc1-c99c74ba57fd" />
+
+figure 13 : DMZ rules (FW-08, FW-09).
+
+<img width="1256" height="313" alt="image" src="https://github.com/user-attachments/assets/57c5382e-702c-4d91-b7ae-9e8140c2521b" />
+
+figure 14 : Guest rules.Blocked from accessing the Guest,Mgmt,DMZ. "!NETS_INTERNAL" destination
+means "anything except our own networks".
+
+<img width="1256" height="251" alt="image" src="https://github.com/user-attachments/assets/ef5d8a34-b564-4cd2-b9ee-060f1c4820a9" />
+
+figure 15 : Management rules (FW-03, FW-10)
+
+<img width="1256" height="236" alt="image" src="https://github.com/user-attachments/assets/d3d3434d-50d5-4534-8a3a-2c4149bd66ae" />
+
+figure 16: WAN rules. FW-12 blocks unsolicited traffic, and one rule allows the VPN port which will be used in the 7th phase.
+
+
+##Task 3.2: Advanced Rule Configuration
 
