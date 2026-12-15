@@ -4,22 +4,22 @@ NOTE: I used CLAUDE AI in order to help me out with making these testing diagram
 
 ## 1. Connectivity tests against the policy (Phase 5)
 
-| # |       Test            From     Expected | Actual | Rule | Figure |
-| 1 | Web server, HTTP  | Employee   | Works   |   HTTP 200 (SUCCESSFUL) | FW-01/02 | 36 |
-| 2 | Web server, HTTPS | Employee   | Works   |   HTTP 200 | FW-01/02 | 36 |
-| 3 | SSH to web server | Employee   | Blocked | Timed out | FW-04 | 36 |
-| 4 | SSH to web server | Admin      | Works   |   Login prompt, then logged in | FW-03 | 37 |
-| 5 | Ping Employee LAN | Guest      | Blocked | 100% packet loss | FW-05 | 39 |
-| 6 | Connect to DMZ    | Guest      | Blocked | Timed out | FW-06 | 39 |
-| 7 | Ping Management   | Guest      | Blocked | 100% packet loss | FW-07 | 39 |
-| 8 | Ping Employee LAN | Web server | Blocked | 100% packet loss | FW-08 | 40 |
-| 9 | Ping Management   | Web server | Blocked | 100% packet loss | FW-09 | 40 |
-| 10 | Firewall web page| Employee   | Blocked | Timed out | FW-11 | 36 |
-| 11 | Firewall web page| Admin      | Works   |   HTTP 200 | FW-10 | 38 |
-| 12 | Approved website | Guest      | Works   |   HTTP 200 | Guest web rule | 39 |
-| 13 | Internal server  | Outside client | Blocked | Timed out | FW-12 | 21, 22 |
-| 14 | DNS name lookup  | Employee | Works | google.com resolved | DNS rule | 36 |
-| 15 | Return traffic of an allowed session | Employee | Works | HTTP 200 | Stateful firewall | 36 |
+| # |       Test            From     Expected | Actual | Rule 
+| 1 | Web server, HTTP  | Employee   | Works   |   HTTP 200 (SUCCESSFUL) | FW-01/02 
+| 2 | Web server, HTTPS | Employee   | Works   |   HTTP 200 | FW-01/02 
+| 3 | SSH to web server | Employee   | Blocked | Timed out | FW-04 
+| 4 | SSH to web server | Admin      | Works   |   Login prompt, then logged in | FW-03 
+| 5 | Ping Employee LAN | Guest      | Blocked | 100% packet loss | FW-05 
+| 6 | Connect to DMZ    | Guest      | Blocked | Timed out | FW-06 | 
+| 7 | Ping Management   | Guest      | Blocked | 100% packet loss | FW-07 | 
+| 8 | Ping Employee LAN | Web server | Blocked | 100% packet loss | FW-08 |
+| 9 | Ping Management   | Web server | Blocked | 100% packet loss | FW-09 |
+| 10 | Firewall web page| Employee   | Blocked | Timed out | FW-11 |
+| 11 | Firewall web page| Admin      | Works   |   HTTP 200 | FW-10 |
+| 12 | Approved website | Guest      | Works   |   HTTP 200 | Guest web rule | 
+| 13 | Internal server  | Outside client | Blocked | Timed out | FW-12 | 
+| 14 | DNS name lookup  | Employee | Works | google.com resolved | DNS rule | 
+| 15 | Return traffic of an allowed session | Employee | Works | HTTP 200 | Stateful firewall | 
 
 Conclusion : everything matched the expected outcome
 
