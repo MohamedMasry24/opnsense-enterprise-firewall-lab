@@ -62,7 +62,7 @@ The reason why a specifc rule was made  and the test that proves that it works i
 
 ## Detection and monitoring
 
-Suricata 8.0.6 runs in IDS mode on the LAN interface and protects the DMZ web server. setted up syslong so that can send alerts to a Wazuh SIEM on the management network.
+Suricata runs in IDS mode on the LAN interface and protects the DMZ web server. setted up syslong so that can send alerts to a Wazuh SIEM on the management network.
 
 ## Tools
 
